@@ -1,0 +1,11 @@
+[package]
+name = "crc32-rs"
+version = "0.1.0"
+edition = "2024"
+description = "Crc32 in Rust"
+authors = ["Adam Burucs"]
+license = "MIT"
+repository = "https://github.com/krondorl/crc32-rs.git"
+keywords = ["crc", "crc32", "cyclic-redundancy-check"]
+
+[dependencies]
