@@ -3,7 +3,7 @@
 </p>
 <br/>
 
-# crc32-ts
+# crc32-rs
 
 Crc32 (cyclic redundancy check) in Rust.
 
