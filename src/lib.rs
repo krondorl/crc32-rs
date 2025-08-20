@@ -6,61 +6,63 @@
  * MIT Licensed
  */
 
-pub struct Crc32 {
-    table: [u32; 256],
-}
+use std::sync::OnceLock;
 
-impl Crc32 {
-    const CRC32_POLYNOMIAL: u32 = 0xedb88320;
+const CRC32_POLYNOMIAL: u32 = 0xedb88320;
 
-    pub fn new() -> Self {
-        Self::default()
-    }
+static CRC_TABLE: OnceLock<[u32; 256]> = OnceLock::new();
 
-    fn generate_table(&mut self) {
-        for i in 0..256 {
-            let mut crc = i as u32;
-            for _j in 0..8 {
-                if crc & 1 != 0 {
-                    crc = (crc >> 1) ^ Self::CRC32_POLYNOMIAL;
-                } else {
-                    crc >>= 1;
-                }
+fn generate_crc_table() -> [u32; 256] {
+    let mut table = [0u32; 256];
+    for (i, table_elem) in table.iter_mut().enumerate() {
+        let mut crc = i as u32;
+        for _j in 0..8 {
+            if crc & 1 != 0 {
+                crc = (crc >> 1) ^ CRC32_POLYNOMIAL;
+            } else {
+                crc >>= 1;
             }
-            self.table[i as usize] = crc;
         }
+        *table_elem = crc;
     }
-
-    pub fn calculate_crc(&self, data: &[u8]) -> Result<u32, String> {
-        if data.is_empty() {
-            return Err(String::from(
-                "Cannot calculate CRC for an empty data array.",
-            ));
-        }
-        let mut crc = 0xffffffff;
-        for &byte in data {
-            crc = (crc >> 8) ^ self.table[((crc ^ byte as u32) & 0xff) as usize];
-        }
-        Ok(crc ^ 0xffffffff)
-    }
+    table
 }
 
-impl Default for Crc32 {
-    fn default() -> Self {
-        let mut instance = Crc32 { table: [0; 256] };
-        instance.generate_table();
-        instance
+/// This is the main function you need.
+/// It returns a numeric value in `base 10`.
+///
+/// Example usage:
+/// ```
+/// use crc32_rs::calculate_crc;
+/// let s = "something";
+/// let b10 = calculate_crc(s.as_bytes()).expect("CRC calculation failed");
+/// println!("crc value in base 10 is {b10}");
+/// let b16 = format!("0x{b10:08x}");
+/// println!("crc value in base 16 is {b16}");
+/// ```
+pub fn calculate_crc(data: &[u8]) -> Result<u32, String> {
+    if data.is_empty() {
+        return Err(String::from(
+            "Cannot calculate CRC for an empty data array.",
+        ));
     }
+
+    let table = CRC_TABLE.get_or_init(generate_crc_table);
+    let mut crc = 0xffffffff;
+
+    for &byte in data {
+        crc = (crc >> 8) ^ table[((crc ^ byte as u32) & 0xff) as usize];
+    }
+
+    Ok(crc ^ 0xffffffff)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Crc32;
+    use crate::calculate_crc;
 
     fn hex_crc_for(s: &str) -> String {
-        let crc = Crc32::new()
-            .calculate_crc(s.as_bytes())
-            .expect("CRC calculation failed");
+        let crc = calculate_crc(s.as_bytes()).expect("CRC calculation failed");
         format!("0x{crc:08x}")
     }
 
@@ -80,7 +82,7 @@ mod tests {
 
     #[test]
     fn empty_input_errors() {
-        let res = Crc32::new().calculate_crc(&[]);
+        let res = calculate_crc(&[]);
         assert!(res.is_err(), "empty input should return an error");
     }
 }
